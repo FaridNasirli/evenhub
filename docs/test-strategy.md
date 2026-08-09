@@ -1,7 +1,9 @@
 # EventHub — Booking Management Test Strategy
 
-Generated: 2026-03-06
-Input: `docs/test-scenarios.md` (53 scenarios, TC-001 to TC-510)
+Generated: 2026-03-06 (refreshed 2026-08-09)
+Input: `docs/test-scenarios.md` (56 scenarios, TC-001 to TC-511)
+
+> Refresh note: all `bookingService.js` line references below were re-checked against current source and are unchanged. Three new scenarios were added upstream (TC-409, TC-410, TC-511, covering the `maxQty = Math.min(10, event.availableSeats)` rule and the sold-out state in `frontend/app/events/[id]/page.tsx`) and are assigned below. One of them (TC-410) surfaced an assignment problem — see §3.
 
 ---
 
@@ -11,11 +13,12 @@ Input: `docs/test-scenarios.md` (53 scenarios, TC-001 to TC-510)
 |---|---|---|---|
 | **Unit** | 5 | Pure functions with no I/O (`randomRef`, `generateUniqueRef`, price calc) | < 1s total |
 | **API / Integration** | 22 | Backend contract, auth enforcement, business rule execution, DB state | 10–30s total |
-| **Component** | 14 | Client-side UI states, conditional rendering, mocked API responses | 5–15s total |
+| **Component** | 16 | Client-side UI states, conditional rendering, mocked API responses | 5–15s total |
 | **E2E** | 12 | Critical user journeys, multi-page flows, cross-session security | 2–5 min total |
-| **Total** | **53** | | |
+| **Blocked (not automatable as-is)** | 1 | TC-410 — see §3 | — |
+| **Total** | **56** | | |
 
-**Pyramid shape**: Unit (5) → API (22) → Component (14) → E2E (12) ✓
+**Pyramid shape**: Unit (5) → API (22) → Component (16) → E2E (12) ✓ (1 scenario held back pending a source change, not assigned to a layer it can't validate)
 
 > **Note on multi-layer coverage**: TC-102 (booking ref prefix) and TC-106 (price calculation) are intentionally tested at Unit + API for defense-in-depth. The E2E layer confirms only the critical happy path end-to-end.
 
@@ -105,6 +108,14 @@ _Criteria: Single component renders correctly for a given prop or mocked state. 
 |---|---|---|---|
 | TC-502 | Full-screen spinner while loading | `isLoading = true` (mock) | `Spinner size="lg"` visible |
 | TC-300 | "Booking not found" renders on 404 | `isError = true`, `error.status = 404` | EmptyState title = "Booking not found" |
+
+#### Booking Form — `BookingForm` component (`frontend/app/events/[id]/page.tsx:69`)
+| TC | Title | Mocked State | Assertion |
+|---|---|---|---|
+| TC-409 | Quantity cap follows available seats, not a flat 10 | Mock `GET /api/events/:id` → `availableSeats: 3` | "+" disables at quantity 3; helper text reads "(max 3)" |
+| TC-511 | Sold-out event disables Confirm, form still renders | Mock `GET /api/events/:id` → `availableSeats: 0` | Button disabled, label "Sold Out"; name/email/phone inputs and quantity control still visible |
+
+**Rationale for TC-409/TC-511 → Component, not E2E**: `maxQty = Math.min(10, event.availableSeats)` and `soldOut = event.availableSeats === 0` (`[id]/page.tsx:81,83`) are computed entirely from the fetched event object — no seat count needs to genuinely be low in the DB. Route-mocking `GET /api/events/:id` reaches the exact same branch instantly and deterministically, versus an E2E test that would need to first burn down a real event's seats to 3 (extra setup, shared-DB flakiness risk). This is the same reasoning already applied to TC-500/TC-501/TC-308 in §3.
 
 ---
 
@@ -200,6 +211,23 @@ This branch is only exercised by navigating to a real cross-user URL in a real b
 
 ---
 
+### TC-409 vs. TC-402/TC-403 — Reconciling the "quantity boundary → E2E" precedent
+**Apparent conflict**: §2 assigns TC-402 (qty=1 min) and TC-403 (qty=10 max) to E2E with the rationale "UI button disabling requires real DOM interaction." TC-409 (qty capped below 10 by low seat count) is a near-identical UI check but is assigned to Component above.
+
+**Resolution**: "Real DOM interaction" doesn't mean E2E-only in this repo — Component tests here still run through Playwright against a real rendered page (see `playwright-best-practices.md` §6), just with `page.route()` replacing the backend. TC-402/TC-403 stay E2E because they're folded into the critical booking-completion journey (form fill → submit → confirmation), where a real backend response matters. TC-409 is *only* about whether the "+" button disables at the right count — it never needs to reach submission, so mocking the event response is strictly cheaper with no loss of confidence. The distinguishing question going forward: **does this scenario need a real submit/response, or only a rendered state?** Real submit → E2E. Rendered state only → Component.
+
+---
+
+### TC-410 — Client-side quantity validation cannot be triggered through the UI as written
+**Original suggestion** (from `create-scenarios`): Component
+**Decision**: Hold — do not implement at any layer until the scenario or the source changes
+
+**Rationale**: TC-410 asks to verify that `validate()` rejects `form.quantity > maxQty` (`[id]/page.tsx:93`). But the only way `form.quantity` changes is the "+" button, which is already `disabled` once `form.quantity >= maxQty` (`[id]/page.tsx:129`). There is no text input for quantity. A Playwright test — Component or E2E — cannot get an over-limit value into `form.quantity` without reaching into React internals, which violates "testing implementation details" (`playwright-best-practices.md` §11). This is dead code from the UI's perspective; the validation branch is unreachable by any real user action, so it's not a gap in coverage — TC-409 already proves the increment control enforces the cap.
+**Two ways to unblock, either owned by dev not test**: (1) extract `validate()` as a standalone exported function and cover the `quantity > maxQty` branch with a true Unit test, bypassing the UI entirely; or (2) if the team wants defense-in-depth against a future regression that removes the `disabled` attribute, that regression would already be caught by TC-409 failing — so this scenario adds no incremental protection and can be dropped instead.
+**Action taken**: excluded from the layer distribution total's assigned counts (see "Blocked" row in §1). Flagged for the scenario author (`create-scenarios`) to reconsider on the next scenario refresh.
+
+---
+
 ### TC-500 / TC-501 / TC-308 — Loading/Error/Empty States → Component (not E2E)
 **Original suggestion**: E2E / Component
 **Decision**: Component with mocked API responses
@@ -216,6 +244,9 @@ Running a full E2E test just to verify skeleton rendering is wasteful. Component
 
 ## 4. Anti-Patterns to Avoid
 
+### Audit of `tests/booking-management.spec.js` (existing implementation)
+Checked against the §2 assignments and `playwright-best-practices.md`: implements exactly TC-001, TC-002, TC-006, TC-102, TC-003, TC-004 — all correctly E2E per this strategy, nothing that belongs at a lower layer leaked in. No `page.waitForTimeout()`, locators follow the testid > role > label priority, `login()`/`bookEvent()`/`clearBookings()` helpers keep each test self-contained. One thing to watch as new specs are added: `bookEvent()` picks "the first card with a visible Book Now button," which is fine for happy-path tests but would silently pick the wrong event for a test that needs a *specific* seat count (e.g. TC-401's same-event-fallback edge case) — those need an explicit event lookup by title/seats, not this helper.
+
 These anti-patterns were identified from the suggested layers in `test-scenarios.md` and must NOT be implemented:
 
 | Anti-Pattern | Affected TCs | Correct Approach |
@@ -226,6 +257,8 @@ These anti-patterns were identified from the suggested layers in `test-scenarios
 | Testing "Booking not found" by navigating to `/bookings/99999` at E2E | TC-300 | Component test: mock `isError=true` with `error.status=404` via route interception |
 | Testing auth 401 responses by manipulating UI session at E2E | TC-203, TC-204, TC-205 | API test: send requests without `Authorization` header, assert 401 |
 | No E2E coverage for the cancel booking flow | — | TC-003 and TC-506 must have E2E — cancellation is a destructive action visible to users |
+| Testing a UI branch that no real user action can reach | TC-410 | Extract the pure logic for a Unit test, or drop the scenario if an existing test already covers the guard that makes the branch unreachable (see §3) |
+| Burning down a real event's seats in the DB to test a low-seat UI state | TC-409, TC-511 | Component test with `page.route()` mocking `GET /api/events/:id` to return the desired `availableSeats` |
 
 ---
 
@@ -269,6 +302,10 @@ Ship in this order — each tier unblocks the next:
 - `TC-107, TC-407` (pagination — API)
 - `TC-402, TC-403` (quantity UI boundaries — E2E)
 - `TC-507, TC-508, TC-510` (UI micro-states — Component)
+- `TC-409, TC-511` (quantity cap by seats, sold-out state — Component)
+
+**Not scheduled — blocked**
+- `TC-410` — do not implement until resolved per §3 (unreachable UI branch; needs a source-side decision, not a test)
 
 ---
 
@@ -278,5 +315,5 @@ Ship in this order — each tier unblocks the next:
 |---|---|---|
 | Unit | `tests/unit/bookingService.test.js` | `backend/src/services/bookingService.js` |
 | API | `tests/api/bookings.api.spec.js` | `backend/src/routes/`, `backend/src/validators/bookingValidator.js` |
-| Component | `tests/components/booking-ui.spec.js` | `frontend/app/bookings/page.tsx`, `frontend/app/bookings/[id]/page.tsx` |
+| Component | `tests/components/booking-ui.spec.js` | `frontend/app/bookings/page.tsx`, `frontend/app/bookings/[id]/page.tsx`, `frontend/app/events/[id]/page.tsx` (`BookingForm`) |
 | E2E | `tests/booking-management.spec.js` | Full stack; use `rahulshetty1@gmail.com` / `rahulshetty1@yahoo.com` |

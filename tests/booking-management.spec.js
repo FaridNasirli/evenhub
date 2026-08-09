@@ -23,10 +23,8 @@ async function login(page) {
 async function bookEvent(page) {
   await page.goto(`${BASE_URL}/events`);
 
-  // Pick the first card that has a visible "Book Now" button (not sold out)
-  const firstCard = page.getByTestId('event-card').filter({
-    has: page.getByTestId('book-now-btn'),
-  }).first();
+  // Pick the first card that is not sold out
+  const firstCard = page.getByTestId('event-card').filter({ hasNotText: 'Sold Out' }).first();
   await expect(firstCard).toBeVisible();
 
   // Capture title before navigating away
@@ -99,7 +97,7 @@ test.describe('Booking Management — Critical Happy Paths', () => {
     await expect(page).toHaveURL(/\/bookings\/\d+/);
 
     // -- Step 3: Verify breadcrumb shows booking ref --
-    await expect(page.locator('span.font-mono.font-bold').first()).toContainText(bookingRef);
+    await expect(page.locator('nav span.font-mono')).toContainText(bookingRef);
 
     // -- Step 4: Verify event details section --
     await expect(page.getByText('Event Details')).toBeVisible();
@@ -125,9 +123,7 @@ test.describe('Booking Management — Critical Happy Paths', () => {
 
     // -- Step 2: Book the first available event --
     await page.goto(`${BASE_URL}/events`);
-    const firstCard = page.getByTestId('event-card').filter({
-      has: page.getByTestId('book-now-btn'),
-    }).first();
+    const firstCard = page.getByTestId('event-card').filter({ hasNotText: 'Sold Out' }).first();
     await expect(firstCard).toBeVisible();
     await firstCard.getByTestId('book-now-btn').click();
     await expect(page).toHaveURL(/\/events\/\d+/);

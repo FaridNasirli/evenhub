@@ -1,7 +1,7 @@
 # EventHub — Booking Management Test Scenarios
 
-Generated: 2026-03-06
-Scope: Booking Management (Flow 4 — View, Cancel, Clear, Refund Eligibility)
+Generated: 2026-03-06 (refreshed 2026-08-09)
+Scope: Booking Management (Flow 4 — View, Cancel, Clear, Refund Eligibility; plus booking-limit and seat-availability rules exercised at creation time)
 
 ---
 
@@ -561,6 +561,31 @@ Scope: Booking Management (Flow 4 — View, Cancel, Clear, Refund Eligibility)
 
 ---
 
+### TC-409: Booking quantity max is capped by remaining seats, not always 10
+**Category**: Edge Case
+**Priority**: P1
+**Preconditions**: An event has fewer than 10 seats remaining (e.g., 3 available for this user)
+**Steps**:
+1. Navigate to the event detail page
+2. Click "+" repeatedly on the ticket quantity control
+**Expected Results**: `maxQty = Math.min(10, event.availableSeats)`; "+" button becomes disabled once quantity reaches the available seat count (3), not 10; helper text reads "(max 3)"
+**Business Rule**: `BookingForm` — `maxQty` in `frontend/app/events/[id]/page.tsx`
+**Suggested Layer**: Component / E2E
+
+---
+
+### TC-410: Client-side quantity validation blocks submit above maxQty
+**Category**: Edge Case
+**Priority**: P2
+**Preconditions**: Event has fewer than 10 seats remaining
+**Steps**:
+1. On the event detail page, attempt to submit the booking form with a quantity exceeding `maxQty` (bypassing the +/- buttons, e.g., via devtools or a stale form state)
+**Expected Results**: Client-side validation sets an error "Quantity must be 1–{maxQty}" and blocks submission before any API call
+**Business Rule**: `validate()` in `BookingForm` — `form.quantity > maxQty` check
+**Suggested Layer**: Component
+
+---
+
 ## UI State
 
 ### TC-500: Bookings list shows skeleton loading state while fetching
@@ -704,3 +729,16 @@ Scope: Booking Management (Flow 4 — View, Cancel, Clear, Refund Eligibility)
 **Expected Results**: `Pagination` component renders with correct `currentPage` and `totalPages`; clicking next page updates URL `?page=N` and loads next page of bookings
 **Business Rule**: Pagination in `BookingsContent` driven by `pagination` from API response
 **Suggested Layer**: E2E / Component
+
+---
+
+### TC-511: Sold-out event disables the booking button instead of hiding the form
+**Category**: UI State
+**Priority**: P1
+**Preconditions**: An event has `availableSeats === 0` for the current user
+**Steps**:
+1. Navigate to the sold-out event's detail page
+2. Observe the "Confirm Booking" button
+**Expected Results**: Button is disabled and its label changes to "Sold Out"; the rest of the form (name/email/phone inputs, quantity control) still renders rather than being hidden
+**Business Rule**: `soldOut = event.availableSeats === 0` in `BookingForm`
+**Suggested Layer**: Component / E2E
