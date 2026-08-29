@@ -29,7 +29,35 @@
       "Bash(ls -la /Users/rahulshetty/aithoughts/eventhub/frontend/.env* 2>&1)",
       "Bash(grep -r \"password\\\\|api.key\\\\|secret\\\\|token\" /Users/rahulshetty/aithoughts/eventhub/*.md 2>/dev/null | head -20)",
       "Bash(git remote:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(docker build:*)",
+      "Bash(docker run:*)",
+      "Bash(docker compose run:*)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:docs.firefly-iii.org)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(gh api *)",
+      "Bash(docker --version)",
+      "Bash(docker compose *)",
+      "Bash(ls /Users/rahulshetty/aithoughts/)",
+      "Bash(mkdir -p /Users/rahulshetty/aithoughts/firefly-iii)",
+      "mcp__Claude_in_Chrome__tabs_context_mcp",
+      "Bash(gh auth *)",
+      "Bash(brew list *)",
+      "Bash(mkdir -p ~/.local/bin)",
+      "Bash(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest)",
+      "Bash(curl -fsSL -o gh.tar.gz https://github.com/cli/cli/releases/download/v2.97.0/gh_2.97.0_macOS_arm64.tar.gz)",
+      "Bash(tar -xzf gh.tar.gz)",
+      "Bash(curl -fsSL -o gh.zip https://github.com/cli/cli/releases/download/v2.97.0/gh_2.97.0_macOS_arm64.zip)",
+      "Bash(unzip -q -o gh.zip)",
+      "Bash(cp /private/tmp/claude-501/-Users-faridnasirli-Desktop-AIAgentsforSDET-eventhub/64ff3cdb-6307-49b6-89bb-4212df61fa5c/scratchpad/gh_2.97.0_macOS_arm64/bin/gh ~/.local/bin/gh)",
+      "Bash(chmod +x ~/.local/bin/gh)",
+      "Bash(~/.local/bin/gh --version)",
+      "Bash(claude mcp *)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "playwright"
+  ]
 }
